@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/dadwritestech/thisisfine/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/dadwritestech/thisisfine/test.yml?branch=main&amp;label=tests&amp;logo=githubactions&amp;logoColor=white&amp;style=flat-square&amp;labelColor=2b1d12" alt="Tests"></a>
-  <a href="#install"><img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20pi-ff7a1a?style=flat-square&amp;labelColor=2b1d12&amp;logo=claude&amp;logoColor=white" alt="Works with Claude Code, Codex and pi"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Grok%20Build%20%C2%B7%20pi-ff7a1a?style=flat-square&amp;labelColor=2b1d12&amp;logo=claude&amp;logoColor=white" alt="Works with Claude Code, Codex, Grok Build (formerly Cursor) and pi"></a>
   <img src="https://img.shields.io/badge/checks-browser%20%C2%B7%20API%20%C2%B7%20CLI-ff7a1a?style=flat-square&amp;labelColor=2b1d12" alt="Checks drive a real browser, call your API, or run your CLI">
   <img src="https://img.shields.io/badge/runtime%20deps-0-ff7a1a?style=flat-square&amp;labelColor=2b1d12" alt="Zero runtime dependencies">
   <img src="https://img.shields.io/badge/node-%E2%89%A5%2022.18-ff7a1a?style=flat-square&amp;labelColor=2b1d12&amp;logo=nodedotjs&amp;logoColor=white" alt="Node 22.18 or newer">
@@ -192,14 +192,15 @@ The first `/promise` sets up `.thisisfine/` in your repo and installs what check
 
 You don't have to type `/promise`. When you tell Claude something works ("works!", "perfect", "lgtm"), thisisfine reminds it to offer a promise. That happens at most once every five prompts, so it won't nag.
 
-**Using pi or Codex instead?** thisisfine is also on npm:
+**Using pi, Codex or Grok Build (formerly Cursor) instead?** thisisfine is also on npm:
 
 ```
 pi install npm:@dadwritestech/thisisfine   # pi
 npm install -g @dadwritestech/thisisfine   # Codex, then copy four hooks into .codex/hooks.json
+                                           # Grok Build: same install, hooks go into .cursor/hooks.json
 ```
 
-See [integrations/pi](integrations/pi/README.md) and [integrations/codex](integrations/codex/README.md) for the setup and what each can and can't guarantee. The CLI works on its own too: `npx @dadwritestech/thisisfine status`. (The command is `thisisfine`; the package is scoped because npm thinks the plain name is too close to `this-is-fine`.)
+See [integrations/pi](integrations/pi/README.md), [integrations/codex](integrations/codex/README.md) and [integrations/grok-build](integrations/grok-build/README.md) for the setup and what each can and can't guarantee. The CLI works on its own too: `npx @dadwritestech/thisisfine status`. (The command is `thisisfine`; the package is scoped because npm thinks the plain name is too close to `this-is-fine`.)
 
 ## How it works
 
@@ -315,7 +316,7 @@ thisisfine can't stop an agent that is determined to cheat. It makes cheating lo
 - **A committed key is only as trusted as the commit that added it.** Anyone can check a signature against `.thisisfine/keys/`, but the folder itself is just files in git. An agent that slips a key past the guard and past review can sign locks of its own. They can only *add* promises, though: on your machine, only your own key can retire or replace a promise you locked, whatever keys are committed. In CI, `verify` names the key behind every lock, so a stranger's key stands out.
 - **Older locks stay per machine.** Locks made before Ed25519 signing are HMAC-signed with `~/.thisisfine/key`. They still verify on the machine that made them, and anywhere else `verify` says no committed key can check them (a failure under `--strict`). To make one checkable everywhere, retire it and lock it again.
 - **The transcript check is local.** Claude Code's transcript stays on the machine where you typed "y", so a teammate's `verify` checks the signature and the check file, not the transcript.
-- **Claude Code, Codex and pi; web apps, HTTP APIs and CLIs.** pi works through [an extension](integrations/pi/README.md) and Codex through [four hooks](integrations/codex/README.md), each with one weaker guarantee: their session files can't prove a person typed the "y". Codex's Windows sandbox also sometimes won't start the browser for `propose`. Other agents (Cursor), libraries tested by import, background workers, and mobile or desktop UIs are out of scope for now. Checks are in JS/TS, Python or Go.
+- **Claude Code, Codex, Grok Build and pi; web apps, HTTP APIs and CLIs.** pi works through [an extension](integrations/pi/README.md) and Codex through [four hooks](integrations/codex/README.md), each with one weaker guarantee: their session files can't prove a person typed the "y". Codex's Windows sandbox also sometimes won't start the browser for `propose`. [Grok Build](integrations/grok-build/README.md) (formerly Cursor) is new and built from its documentation, not yet tried in a live session; its terminal UI can't be stopped from finishing, so there you need `thisisfine check` or the GitHub Action. Other agents, libraries tested by import, background workers, and mobile or desktop UIs are out of scope for now. Checks are in JS/TS, Python or Go.
 - **It's only as good as the check.** A promise proves the check can fail when the behaviour is gone. It doesn't prove the check covers everything you had in mind. That's why the sentence is short, and why a person has to say yes. And it's proven once, at lock time: run `thisisfine reprove` now and then to catch a check that has gone hollow since.
 - **Your app runs in your folder.** If a check clicks Save, it really saves, before every stop. `propose` names any project file the app wrote while the check ran, so you can point `start` at a scratch copy before you say yes. (We learned this the hard way: on a real app, a theme check rewrote `config.json`, and that saved setting later made the check pass with the feature broken.)
 

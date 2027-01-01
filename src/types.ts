@@ -7,23 +7,24 @@ export const PLAYWRIGHT_VERSION = "1.61.0";
  * Agents that drive the hooks. Claude Code is the default and its records
  * carry no `agent` field, so every lock signed before pi existed still verifies.
  */
-export const AGENTS = ["claude", "pi", "codex"] as const;
+export const AGENTS = ["claude", "pi", "codex", "grok-build"] as const;
 export type Agent = (typeof AGENTS)[number];
 
 /** How the human-facing messages name the agent. */
 export function agentName(agent: Agent = "claude"): string {
-  return agent === "pi" ? "pi" : agent === "codex" ? "Codex" : "Claude";
+  return { claude: "Claude", pi: "pi", codex: "Codex", "grok-build": "Grok Build" }[agent];
 }
 
 /**
  * Set in the environment of anything an agent session starts. pi's bash tool
  * also exports PI_SESSION_ID, and Codex's shell CODEX_THREAD_ID (Codex's own
- * hooks don't get it, so it only shows up in a Codex started by an agent). A "y" typed into an agent that one of these
+ * hooks don't get it, so it only shows up in a Codex started by an agent).
+ * Grok Build's shell sets CURSOR_AGENT. A "y" typed into an agent that one of these
  * started (`pi -p y`, `claude -p y` from the agent's own shell) came from
  * the outer agent, not from a person.
  */
 export const UNDER_AGENT_ENV = "THISISFINE_UNDER_AGENT";
-export const NESTED_AGENT_ENVS = [UNDER_AGENT_ENV, "PI_SESSION_ID", "CODEX_THREAD_ID"] as const;
+export const NESTED_AGENT_ENVS = [UNDER_AGENT_ENV, "PI_SESSION_ID", "CODEX_THREAD_ID", "CURSOR_AGENT"] as const;
 
 /**
  * Runtime list and compile-time type come from one array:

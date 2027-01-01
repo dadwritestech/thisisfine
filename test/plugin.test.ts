@@ -78,3 +78,15 @@ test("the GitHub Action sets up what the checks need inside .thisisfine/, gates 
   assert.ok(step.includes(`args=(--changed "$BASE")`), step);
   assert.match(verdict, /steps\.reprove\.outputs\.code/);
 });
+
+test("Grok Build's hooks.json calls real hooks, guards every tool, and leaves the retry limit to the gate", () => {
+  const { version, hooks } = json("integrations/grok-build/hooks.json");
+  assert.equal(version, 1);
+  assert.deepEqual(Object.keys(hooks).sort(), ["beforeSubmitPrompt", "preToolUse", "sessionStart", "stop"]);
+  for (const [event, list] of Object.entries(hooks as Record<string, { command: string }[]>)) {
+    for (const h of list) assert.ok(COMMANDS.includes(h.command.replace(/^thisisfine /, "")), `${event}: ${h.command}`);
+  }
+  assert.equal(hooks.preToolUse[0].matcher, undefined, "no matcher: an unknown tool must still reach the guard");
+  assert.equal(hooks.stop[0].loop_limit, null, "the default cap of 5 is per conversation, and would switch the gate off");
+  assert.ok(hooks.stop[0].timeout >= 300);
+});

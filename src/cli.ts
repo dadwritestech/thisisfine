@@ -13,6 +13,8 @@ import type { CheckReport } from "./diff.ts";
 import { decideStop } from "./gate.ts";
 import type { RunResult } from "./gate.ts";
 import { changedPaths, changedSince, fileAtRef, footprint, repoRoot, resolveRef, treeBlobs, treeId } from "./git.ts";
+import { forGrok, grokDirs, grokInput, grokSkipsStop, grokSurface } from "./grok.ts";
+import type { GrokSurface } from "./grok.ts";
 import { decideGuard } from "./guard.ts";
 import { fileHash } from "./hash.ts";
 import { integrityProblems, keyLabel } from "./integrity.ts";
@@ -63,7 +65,7 @@ Usage: thisisfine <command>
                                --changed: only the promises whose fix is in a file changed since <ref>
                                exits 1 on a hollow, stale, broken or tampered promise; changes nothing
 
-Hooks (run by Claude Code or the pi extension, not by hand): hook-session, hook-prompt, hook-guard, hook-stop
+Hooks (run by Claude Code, Codex, Grok Build or the pi extension, not by hand): hook-session, hook-prompt, hook-guard, hook-stop
 `;
 
 class UsageError extends Error {}
@@ -569,6 +571,7 @@ function cmdVerify(strict: boolean): number {
           ? `✔ ${by}, and Codex's session file shows those words typed in that turn`
           : `✔ ${by}, and the transcript shows a human typing those words`,
       missing: `✔ ${by} (the session transcript isn't on this machine, so the words can't be re-checked)`,
+      unsupported: `✔ ${by} (${agentName(r.agent)}'s transcript format isn't documented, so the words can't be re-checked)`,
       "not-human": `✖ ${by}, but in the transcript those words didn't come from a human`,
       "not-found": `✖ ${by}, but the transcript has no such prompt`
     }[words];
@@ -648,7 +651,7 @@ function cmdRestore(): number {
 
 // ── hooks ───────────────────────────────────────────────────────────────
 
-interface HookInput {
+export interface HookInput {
   /** Absent for Claude Code; "pi" from the pi extension, which gets the neutral result back. */
   agent?: Agent;
   cwd?: string;
@@ -724,8 +727,9 @@ function appendSigned(root: string, rec: LedgerRecord): void {
 }
 
 /** Which variable says this process was started from inside an agent session, if any. */
-export function nestedMarker(env: NodeJS.ProcessEnv = process.env): string | null {
-  return NESTED_AGENT_ENVS.find((name) => env[name]) ?? null;
+export function nestedMarker(env: NodeJS.ProcessEnv = process.env, agent: Agent = "claude"): string | null {
+  // Whether Grok Build's own hooks inherit its shell's marker isn't documented; if they do, honouring it would refuse every real "y".
+  return NESTED_AGENT_ENVS.find((name) => env[name] && !(agent === "grok-build" && name === "CURSOR_AGENT")) ?? null;
 }
 
 /**
@@ -743,7 +747,7 @@ async function decideHook(name: string, input: HookInput, root: string): Promise
   if (name === "hook-session") {
     const { records: all } = readRecords(root);
     const pending = pendingMessage(all);
-    return { context: sessionContext(cliCommand(), all), ...(pending ? { notice: `thisisfine is waiting for your answer:\n${pending}` } : {}) };
+    return { context: sessionContext(cliCommand(), all, agent), ...(pending ? { notice: `thisisfine is waiting for your answer:\n${pending}` } : {}) };
   }
 
   if (name === "hook-prompt") {
@@ -752,7 +756,7 @@ async function decideHook(name: string, input: HookInput, root: string): Promise
     // An agent's shell running `pi -p y` or `claude -p y` reaches this hook
     // with a prompt no person typed. Neither lock nor dismiss: the human's
     // own answer is still to come.
-    const marker = nestedMarker();
+    const marker = nestedMarker(process.env, agent);
     if (marker) return { context: nestedContext(marker) };
     const signer = loadOrCreateSigner();
     const d = decidePrompt(all, loadState(root), {
@@ -771,7 +775,7 @@ async function decideHook(name: string, input: HookInput, root: string): Promise
     const { records: ledger, readError } = readRecords(root);
     const d = decideGuard({
       toolName: input.tool_name ?? "", toolInput: input.tool_input ?? {}, root, home: homeDir(),
-      records: readError ? readMirror(root) : ledger
+      records: readError ? readMirror(root) : ledger, strictTools: agent === "grok-build"
     });
     return d.deny ? { deny: d.reason } : {};
   }
@@ -806,7 +810,22 @@ function forClaude(name: string, r: HookResult): object | null {
   return r.notice ? { systemMessage: r.notice } : null;
 }
 
+async function runGrokHook(name: string, raw: object, surface: GrokSurface): Promise<number> {
+  const dirs = grokDirs(raw);
+  const root = (dirs.length ? dirs : [process.cwd()]).map((d) => findRoot(d)).find((r) => r !== null) ?? null;
+  const skip = !root || (name === "hook-stop" && grokSkipsStop(surface, raw));
+  const result = skip ? {} : await decideHook(name, grokInput(raw), root);
+  const json = forGrok(surface, name, result);
+  if (json) out(JSON.stringify(json));
+  // nothing it prints here reaches anyone but the Hooks output, so that gets whatever had no better place to go
+  const unseen = [result.notice, name === "hook-prompt" ? result.context : ""].filter(Boolean).join("\n");
+  if (unseen) err(unseen);
+  return 0;
+}
+
 async function runHook(name: string, input: HookInput): Promise<number> {
+  const surface = input.agent ? null : grokSurface(input);
+  if (surface) return runGrokHook(name, input, surface);
   const root = hookRoot(input);
   if (!root) return 0;
   const result = await decideHook(name, input, root);
@@ -831,7 +850,7 @@ export async function runCli(argv: string[]): Promise<number> {
     // A hook must never wedge the session: anything unexpected is reported
     // on stderr (Claude Code shows it as a hook error) and the turn goes on.
     try {
-      const raw = readStdin();
+      const raw = readStdin().replace(/^\uFEFF/, ""); // PowerShell can put a BOM in front of what it pipes
       return await runHook(command, raw.trim() ? (JSON.parse(raw) as HookInput) : {});
     } catch (e) {
       err(`thisisfine ${command}: ${e instanceof Error ? e.message : String(e)}`);

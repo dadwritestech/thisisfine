@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [{ "command": "thisisfine hook-session" }],
+    "beforeSubmitPrompt": [{ "command": "thisisfine hook-prompt" }],
+    "preToolUse": [{ "command": "thisisfine hook-guard" }],
+    "stop": [{ "command": "thisisfine hook-stop", "timeout": 300, "loop_limit": null }]
+  }
+}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>thisisfine: promises your coding agent can't quietly break</title>
-<meta name="description" content="Your coding agent says “✅ Done” while your app is on fire. thisisfine turns every behaviour you said yes to into a locked, proven check (browser, API or CLI), and won't let the agent finish a turn that breaks one. Free and MIT for Claude Code, Codex and pi.">
+<meta name="description" content="Your coding agent says “✅ Done” while your app is on fire. thisisfine turns every behaviour you said yes to into a locked, proven check (browser, API or CLI), and won't let the agent finish a turn that breaks one. Free and MIT for Claude Code, Codex, Grok Build and pi.">
 <link rel="canonical" href="https://dadwritestech.github.io/thisisfine/">
 <meta name="theme-color" content="#2b1d12">
 <meta property="og:type" content="website">
@@ -235,9 +235,9 @@
 <header class="hero" id="top">
   <div class="wrap">
     <div>
-      <span class="pill"><span class="dot"></span> v0.2.0 is out: APIs and CLIs too · free &amp; MIT</span>
+      <span class="pill"><span class="dot"></span> v0.3.0: reprove, and Grok Build support · free &amp; MIT</span>
       <h1>Your agent says <span class="done">“done.”</span><br>Your app is <span class="fire">on&nbsp;fire.</span></h1>
-      <p class="lede">thisisfine turns every behaviour you said <b>yes</b> to into a locked, proven check, in a browser, over HTTP or through your CLI, and <b>won't let your coding agent finish a turn that breaks one.</b> For Claude Code, Codex and pi.</p>
+      <p class="lede">thisisfine turns every behaviour you said <b>yes</b> to into a locked, proven check, in a browser, over HTTP or through your CLI, and <b>won't let your coding agent finish a turn that breaks one.</b> For Claude Code, Codex, Grok Build (formerly Cursor) and pi.</p>
       <div class="ctas">
         <a class="btn btn-fire" href="https://github.com/dadwritestech/thisisfine" data-star>
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3"/></svg>
@@ -367,6 +367,7 @@ Reply y to confirm, anything else to skip.</div>
       <button class="tab" role="tab" aria-selected="true" aria-controls="p-claude" id="t-claude">Claude Code</button>
       <button class="tab" role="tab" aria-selected="false" aria-controls="p-pi" id="t-pi">pi</button>
       <button class="tab" role="tab" aria-selected="false" aria-controls="p-codex" id="t-codex">Codex</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="p-grok" id="t-grok">Grok Build</button>
       <button class="tab" role="tab" aria-selected="false" aria-controls="p-cli" id="t-cli">CLI</button>
     </div>
     <div class="panel reveal" role="tabpanel" id="p-claude" aria-labelledby="t-claude">
@@ -382,6 +383,10 @@ Reply y to confirm, anything else to skip.</div>
     <div class="panel" role="tabpanel" id="p-codex" aria-labelledby="t-codex" hidden>
       <div class="cmd"><div class="term">npm install -g @dadwritestech/thisisfine</div><button class="copy">Copy</button></div>
       <p class="note">Then copy four hooks into <code>.codex/hooks.json</code>: <a href="https://github.com/dadwritestech/thisisfine/blob/main/integrations/codex/README.md">the Codex guide</a>.</p>
+    </div>
+    <div class="panel" role="tabpanel" id="p-grok" aria-labelledby="t-grok" hidden>
+      <div class="cmd"><div class="term">npm install -g @dadwritestech/thisisfine</div><button class="copy">Copy</button></div>
+      <p class="note">Formerly Cursor. Then copy four hooks into <code>.cursor/hooks.json</code>: <a href="https://github.com/dadwritestech/thisisfine/blob/main/integrations/grok-build/README.md">the Grok Build guide</a>. New, and not yet tried in a live session.</p>
     </div>
     <div class="panel" role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden>
       <div class="cmd"><div class="term">npx @dadwritestech/thisisfine status</div><button class="copy">Copy</button></div>
@@ -434,7 +439,7 @@ jobs:
     <ul class="reveal">
       <li><b>Tamper-evident, not tamper-proof.</b> A changed or deleted check, ledger or config blocks the next stop until <code>thisisfine restore</code> puts back what you confirmed.</li>
       <li><b>Only as good as the check.</b> It proves the check fails without the behaviour, not that it covers everything you had in mind. That's why a person has to say yes.</li>
-      <li><b>Web apps, APIs and CLIs.</b> Checks in JS/TS, Python or Go, for Claude Code, Codex and pi. Other agents, libraries tested by import, and mobile or desktop UIs are out of scope for now.</li>
+      <li><b>Web apps, APIs and CLIs.</b> Checks in JS/TS, Python or Go, for Claude Code, Codex, Grok Build and pi. Other agents, libraries tested by import, and mobile or desktop UIs are out of scope for now.</li>
       <li><b>Your app runs in your folder.</b> If a check clicks Save, it really saves. <code>propose</code> names any file the app wrote, so you can point it at a scratch copy.</li>
     </ul>
   </div>

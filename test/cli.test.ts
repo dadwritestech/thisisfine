@@ -455,3 +455,99 @@ test("Codex: an apply_patch onto a locked check is denied in the shape Codex rea
   const r = run(["hook-guard"], { cwd: root, home, stdin: { cwd: root, turn_id: "t", tool_name: "apply_patch", tool_input: { command } } });
   assert.equal(r.json().hookSpecificOutput.permissionDecision, "deny");
 });
+
+/** The fields Grok Build's desktop app documents for every hook. */
+const grokBase = (root: string) => ({
+  conversation_id: "conv1", generation_id: "gen1", model: "grok", cursor_version: "3.0.0",
+  workspace_roots: [root], user_email: "person@example.com", transcript_path: null
+});
+
+test("Grok Build: a typed y locks under the generation id, and the email in the payload is not kept", () => {
+  const p = project([proposal()]);
+  const r = run(["hook-prompt"], { cwd: tempDir(), home: p.home, stdin: { ...grokBase(p.root), hook_event_name: "beforeSubmitPrompt", prompt: "y", attachments: [] } });
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json(), { continue: true });
+  const ledger = join(p.root, ".thisisfine/promises.jsonl");
+  const rec = readLedger(ledger).find((l) => l.kind === "lock");
+  assert.ok(rec && rec.kind === "lock");
+  assert.equal(rec.agent, "grok-build");
+  assert.equal(rec.promptId, "gen1");
+  assert.equal(rec.sessionId, "conv1");
+  assert.doesNotMatch(readFileSync(ledger, "utf8"), /person@example/);
+  const v = run(["verify"], { cwd: p.root, home: p.home });
+  assert.equal(v.code, 0, v.stdout);
+  assert.match(v.stdout, /Grok Build.*can't be re-checked/);
+});
+
+test("Grok Build: the session context reaches the agent, from a Windows-style workspace root and behind a BOM", () => {
+  const p = project([proposal()]);
+  const root = process.platform === "win32" ? `/${p.root.replace(/\\/g, "/")}` : p.root;
+  const r = spawnSync(process.execPath, [BIN, "hook-session"], {
+    cwd: tempDir(), encoding: "utf8", input: "\uFEFF" + JSON.stringify({ ...grokBase(root), session_id: "conv1" }),
+    env: { ...cleanEnv(), THISISFINE_HOME: p.home }
+  });
+  assert.match(JSON.parse(r.stdout).additional_context, /run status to see whether it locked/);
+  assert.match(r.stderr, /waiting for your answer/);
+});
+
+test("Grok Build: searching a locked check is allowed, search_replace on it is not", () => {
+  const { root, home } = lockOne();
+  const r = run(["hook-guard"], { cwd: root, home, stdin: { ...grokBase(root), tool_name: "Grep", tool_input: { path: join(root, CHECK) } } });
+  assert.deepEqual(r.json(), { permission: "allow" });
+  const edit = run(["hook-guard"], { cwd: root, home, stdin: { ...grokBase(root), tool_name: "search_replace", tool_input: { file_path: join(root, CHECK) } } });
+  assert.equal(edit.json().permission, "deny");
+});
+
+test("Grok Build: the gate's own follow-up neither locks nor dismisses a pending proposal", () => {
+  const p = project([proposal()]);
+  run(["hook-prompt"], { cwd: p.root, home: p.home, stdin: { ...grokBase(p.root), prompt: "<thisisfine-gate>\nFix the app\n</thisisfine-gate>" } });
+  assert.deepEqual(readLedger(join(p.root, ".thisisfine/promises.jsonl")).map((l) => l.kind), ["proposal"]);
+});
+
+test("Grok Build: the guard always answers, and denies every way to touch a locked check", () => {
+  const { root, home } = lockOne();
+  const guard = (tool_name: string, tool_input: object) =>
+    run(["hook-guard"], { cwd: root, home, stdin: { ...grokBase(root), cwd: root, tool_name, tool_input } }).json();
+  assert.deepEqual(guard("Shell", { command: "npm test" }), { permission: "allow" });
+  assert.deepEqual(guard("Read", { file_path: join(root, CHECK) }), { permission: "allow" });
+  assert.equal(guard("Shell", { command: `rm ${CHECK}` }).permission, "deny");
+  for (const [tool, key] of [["Write", "file_path"], ["Delete", "path"], ["SomeNewEdit", "target_file"]]) {
+    const d = guard(tool, { [key]: join(root, CHECK) });
+    assert.equal(d.permission, "deny", tool);
+    assert.match(d.agent_message, /promise #1/);
+  }
+});
+
+test("Grok Build: a project without thisisfine still gets an explicit allow", () => {
+  const dir = tempDir();
+  const r = run(["hook-guard"], { cwd: dir, home: dir, stdin: { ...grokBase(dir), tool_name: "Shell", tool_input: { command: "ls" } } });
+  assert.deepEqual(r.json(), { permission: "allow" });
+});
+
+test("Grok Build: stop sends the failure back as a tagged follow-up, but not after the person aborted", () => {
+  const { root, home } = lockOne();
+  rmSync(join(root, CHECK));
+  const stop = (status: string) => run(["hook-stop"], { cwd: root, home, stdin: { ...grokBase(root), status, loop_count: 0 } });
+  assert.deepEqual(stop("aborted").json(), {});
+  assert.match(stop("completed").json().followup_message, /^<thisisfine-gate>\n[\s\S]+\n<\/thisisfine-gate>$/);
+});
+
+test("Grok Build's terminal UI: lock and guard work on its own payload; stop stays out of the way", () => {
+  const p = project([proposal()]);
+  const env = { GROK_HOOK_EVENT: "x", GROK_SESSION_ID: "s9" };
+  const go = (name: string, stdin: object) => run([name], { cwd: p.root, home: p.home, env, stdin: { sessionId: "s9", cwd: p.root, workspaceRoot: p.root, ...stdin } });
+  assert.equal(go("hook-prompt", { hookEventName: "UserPromptSubmit", prompt: "y" }).code, 0);
+  const rec = readLedger(join(p.root, ".thisisfine/promises.jsonl")).find((l) => l.kind === "lock");
+  assert.ok(rec && rec.kind === "lock" && rec.agent === "grok-build" && rec.sessionId === "s9");
+  const d = go("hook-guard", { hookEventName: "PreToolUse", toolName: "Edit", toolInput: { file_path: join(p.root, ".thisisfine/promises.jsonl") } }).json();
+  assert.equal(d.decision, "deny");
+  assert.ok(d.reason);
+  rmSync(join(p.root, CHECK), { force: true });
+  assert.equal(go("hook-stop", { hookEventName: "Stop" }).stdout.trim(), "");
+});
+
+test("a y typed into Claude Code from Grok Build's agent shell (CURSOR_AGENT set) locks nothing", () => {
+  const p = project([proposal()]);
+  run(["hook-prompt"], { cwd: p.root, home: p.home, env: { CURSOR_AGENT: "1" }, stdin: { cwd: p.root, prompt: "y", prompt_id: "x" } });
+  assert.equal(readLedger(join(p.root, ".thisisfine/promises.jsonl")).some((l) => l.kind === "lock"), false);
+});

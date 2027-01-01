@@ -1,7 +1,7 @@
 import { activePromises, foldPromises, pendingProposals } from "./promises.ts";
 import type { PromiseState } from "./promises.ts";
 import type { BehaviourDiff } from "./diff.ts";
-import type { CheckOutcome, LedgerRecord, Proof, ProposalRecord } from "./types.ts";
+import type { Agent, CheckOutcome, LedgerRecord, Proof, ProposalRecord } from "./types.ts";
 
 /**
  * Every string a human or the agent reads comes from here, so the voice
@@ -182,7 +182,7 @@ export function nudgeContext(next: number): string {
   return `[thisisfine] The human just approved something. If a specific, user-visible behaviour was just confirmed, offer to lock it in as promise #${next}: write one black-box check for it in .thisisfine/checks/ (browser, API or CLI; see the writing-promises skill) and run "thisisfine propose". One sentence, one behaviour. If it isn't clear what was confirmed, don't.`;
 }
 
-export function sessionContext(cli: string, records: LedgerRecord[]): string {
+export function sessionContext(cli: string, records: LedgerRecord[], agent: Agent = "claude"): string {
   const active = activePromises(records);
   const list = active.length
     ? active.map((p) => `  #${p.number} ${p.sentence}${p.proof?.proven ? "" : " (unproven)"}`).join("\n")
@@ -193,7 +193,9 @@ export function sessionContext(cli: string, records: LedgerRecord[]): string {
     list,
     `CLI: ${cli} <command>   (status | propose | check | retire)`,
     `Rules: never edit .thisisfine/promises.jsonl, .thisisfine/config.json, or a locked check. To change locked behaviour, ask the human to retire the promise first.`,
-    `When the human confirms a behaviour ("works", "perfect"), offer to lock it: see the writing-promises skill, then run propose and relay its question verbatim.`
+    `When the human confirms a behaviour ("works", "perfect"), offer to lock it: see the writing-promises skill, then run propose and relay its question verbatim.`,
+    // its prompt hook can't pass a message on, so the agent has to look
+    ...(agent === "grok-build" ? [`After the human answers that question, run status to see whether it locked, and tell them the result: you get no other message about it.`] : [])
   ].join("\n");
 }
 

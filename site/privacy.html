@@ -29,13 +29,13 @@
 <main>
   <p><a href="./">← this<span class="is">is</span>fine</a></p>
   <h1>Privacy</h1>
-  <p class="meta">Applies to the thisisfine plugin for Claude Code, Codex and pi, the npm package, and the GitHub Action. Last updated 9 October 2026.</p>
+  <p class="meta">Applies to the thisisfine plugin for Claude Code, Codex, Grok Build and pi, the npm package, and the GitHub Action. Last updated 1 January 2027.</p>
 
   <p class="short"><b>Short version:</b> thisisfine has no server. It collects nothing, sends nothing to its author, and has no telemetry. Everything it writes stays on your machine or in your own repository.</p>
 
   <h2>What it reads</h2>
   <ul>
-    <li><b>Your prompts, as they're submitted.</b> A hook looks at each prompt to tell whether you're answering "y" to a promise. It doesn't store or send the prompt anywhere.</li>
+    <li><b>Your prompts, as they're submitted.</b> A hook looks at each prompt to tell whether you're answering "y" to a promise. It doesn't store or send the prompt anywhere. Grok Build also puts your email address in what it hands to hooks; thisisfine doesn't read or store it.</li>
     <li><b>Your agent's transcript file</b>, on your machine, to confirm that a "y" was typed by you and not by the agent.</li>
     <li><b>Your code and your app's responses</b>, locally, while it runs your checks.</li>
   </ul>

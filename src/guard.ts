@@ -11,6 +11,8 @@ export interface GuardInput {
   /** thisisfine's home (key, mirror, state). */
   home: string;
   records: LedgerRecord[];
+  /** Treat every tool that isn't a known reader as a writer, for an agent whose tool names aren't all documented. */
+  strictTools?: boolean;
 }
 
 export interface GuardDecision {
@@ -20,6 +22,9 @@ export interface GuardDecision {
 
 /** Lowercase: Claude Code says "Edit", pi says "edit". */
 const WRITE_TOOLS = new Set(["edit", "write", "multiedit", "notebookedit"]);
+const SHELL_TOOLS = new Set(["bash", "shell"]);
+/** Not "search": `search_replace` writes. */
+const READS = /^(read|grep|glob|list|view|ls$)/;
 const NESTED = new RegExp(String.raw`\b(${NESTED_AGENT_ENVS.join("|")})\b`);
 const ALLOW: GuardDecision = { deny: false, reason: "" };
 const deny = (reason: string): GuardDecision => ({ deny: true, reason });
@@ -93,7 +98,7 @@ export function decideGuard(i: GuardInput): GuardDecision {
 
   const tool = i.toolName.toLowerCase();
 
-  if (tool === "bash") {
+  if (SHELL_TOOLS.has(tool)) {
     const command = typeof i.toolInput.command === "string" ? i.toolInput.command : "";
     const norm = fold(slashes(command));
     if (/\bhook-(session|prompt|guard|stop)\b/.test(command)) return deny(guardText.hooks);
@@ -130,9 +135,9 @@ export function decideGuard(i: GuardInput): GuardDecision {
     return ALLOW;
   }
 
-  const raw = i.toolInput.file_path ?? i.toolInput.notebook_path ?? i.toolInput.path;
+  const raw = i.toolInput.file_path ?? i.toolInput.notebook_path ?? i.toolInput.path ?? i.toolInput.target_file;
   if (typeof raw !== "string" || raw === "") return ALLOW;
-  return decidePath(i, raw, WRITE_TOOLS.has(tool), home, hasLocks, lockedChecks);
+  return decidePath(i, raw, WRITE_TOOLS.has(tool) || (i.strictTools === true && !READS.test(tool)), home, hasLocks, lockedChecks);
 }
 
 /**

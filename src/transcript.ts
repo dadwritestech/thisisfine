@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Agent } from "./types.ts";
 
-export type WordsCheck = "verified" | "not-human" | "not-found" | "missing";
+export type WordsCheck = "verified" | "not-human" | "not-found" | "missing" | "unsupported";
 
 interface Entry {
   type?: string;
@@ -26,6 +26,8 @@ function textOf(content: unknown): string {
  * after a while, so a missing file is "can't re-check", not "forged".
  */
 export function verifyWords(transcriptPath: string, promptId: string, words: string, agent: Agent = "claude", at = ""): WordsCheck {
+  // its transcript format is undocumented: saying "verified" or "forged" would be a guess
+  if (agent === "grok-build") return "unsupported";
   if (!transcriptPath || !existsSync(transcriptPath)) return "missing";
   if (agent === "pi") return verifyPiWords(transcriptPath, promptId, words, at);
   if (agent === "codex") return verifyCodexWords(transcriptPath, promptId, words);
